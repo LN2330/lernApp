@@ -1,0 +1,509 @@
+{
+  "entities": {
+    "Family": {
+      "title": "Family",
+      "description": "Familienkonto mit globalem Notenschlüssel und optionalem Eltern-PIN-Hash.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "parentPinHash": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "gradingScale": {
+          "type": "object",
+          "description": "Mindestprozentwerte für Schulnoten 1 bis 5"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "ownerEmail", "gradingScale", "createdAt", "updatedAt"]
+    },
+    "ChildProfile": {
+      "title": "ChildProfile",
+      "description": "Strikt getrenntes Kinderprofil innerhalb einer Familie (maximal 2 Profile vorgesehen).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slot": {
+          "type": "integer"
+        },
+        "firstName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "gradeLevel": {
+          "type": "integer"
+        },
+        "schoolType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "avatarKey": {
+          "type": "string",
+          "enum": ["fox", "owl"]
+        },
+        "accentColor": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "slot", "firstName", "gradeLevel", "avatarKey", "accentColor", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Schulfach eines einzelnen Kindes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "childId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "childId", "name", "icon", "color", "createdAt", "updatedAt"]
+    },
+    "Topic": {
+      "title": "Topic",
+      "description": "Unterrichtsthema oder Einheit innerhalb eines Schulfachs.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "childId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "masteryPercent": {
+          "type": "number"
+        },
+        "needsReview": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "childId", "subjectId", "title", "masteryPercent", "needsReview", "createdAt", "updatedAt"]
+    },
+    "Material": {
+      "title": "Material",
+      "description": "Hochgeladener und vom Kind geprüfter Unterrichtsinhalt (OCR-Text, Notiz oder PDF-Auszug).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "childId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["photo_notebook", "photo_worksheet", "pdf", "text_note", "copied_content"]
+        },
+        "extractedText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60000
+        },
+        "unreadableSections": {
+          "type": "array"
+        },
+        "verifiedByUser": {
+          "type": "boolean"
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "childId", "subjectId", "topicId", "title", "sourceType", "extractedText", "unreadableSections", "verifiedByUser", "createdAt", "updatedAt"]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "Digitale Karteikarte aus den hochgeladenen Unterrichtsinhalten.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "childId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "front": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "back": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "hint": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sourceQuote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "masteryLevel": {
+          "type": "string",
+          "enum": ["neu", "unsicher", "fast_sicher", "sicher"]
+        },
+        "reviewCount": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "childId", "subjectId", "topicId", "front", "back", "masteryLevel", "reviewCount", "correctCount", "createdAt", "updatedAt"]
+    },
+    "LearningAttempt": {
+      "title": "LearningAttempt",
+      "description": "Gespeichertes Ergebnis einer Wissensabfrage oder Übungssitzung.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "childId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["quiz", "exercise"]
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["leicht", "mittel", "schwer", "wiederholung", "steigend", "gemischt"]
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "scorePercent": {
+          "type": "number"
+        },
+        "weakPoints": {
+          "type": "array"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "childId", "subjectId", "topicId", "mode", "difficulty", "totalQuestions", "correctCount", "scorePercent", "weakPoints", "summary", "createdAt"]
+    },
+    "PracticeExam": {
+      "title": "PracticeExam",
+      "description": "Abgeschlossene Probeklassenarbeit inklusive Note, Punkten, Musterlösungen und Fehleranalyse.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "childId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["leicht", "mittel", "schwer"]
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "timeSpentSeconds": {
+          "type": "integer"
+        },
+        "earnedPoints": {
+          "type": "number"
+        },
+        "maxPoints": {
+          "type": "number"
+        },
+        "percentage": {
+          "type": "number"
+        },
+        "grade": {
+          "type": "integer"
+        },
+        "gradeLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "errorAnalysis": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "recommendations": {
+          "type": "array"
+        },
+        "weakTopics": {
+          "type": "array"
+        },
+        "taskResults": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "childId", "subjectId", "topicId", "title", "difficulty", "durationMinutes", "timeSpentSeconds", "earnedPoints", "maxPoints", "percentage", "grade", "gradeLabel", "errorAnalysis", "recommendations", "weakTopics", "taskResults", "status", "createdAt"]
+    },
+    "CoachSession": {
+      "title": "CoachSession",
+      "description": "Verlauf einer Sitzung mit dem KI-Lerncoach pro Kind und Thema.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "childId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "messages": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "childId", "subjectId", "topicId", "title", "messages", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/families/{familyId}": {
+      "schema": { "$ref": "#/entities/Family" },
+      "description": "Familienkonto (Dokument-ID entspricht der Firebase Auth UID)."
+    },
+    "/families/{familyId}/children/{childId}": {
+      "schema": { "$ref": "#/entities/ChildProfile" },
+      "description": "Getrennte Kinderprofile einer Familie."
+    },
+    "/families/{familyId}/children/{childId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Schulfächer eines einzelnen Kindes."
+    },
+    "/families/{familyId}/children/{childId}/topics/{topicId}": {
+      "schema": { "$ref": "#/entities/Topic" },
+      "description": "Themen und Unterrichtseinheiten pro Fach und Kind."
+    },
+    "/families/{familyId}/children/{childId}/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/Material" },
+      "description": "Hochgeladene und geprüfte Unterrichtsmaterialien pro Kind."
+    },
+    "/families/{familyId}/children/{childId}/flashcards/{cardId}": {
+      "schema": { "$ref": "#/entities/Flashcard" },
+      "description": "Digitale Lernkarten pro Kind."
+    },
+    "/families/{familyId}/children/{childId}/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/LearningAttempt" },
+      "description": "Abfrage- und Übungsergebnisse zur Lernfortschrittsanalyse."
+    },
+    "/families/{familyId}/children/{childId}/exams/{examId}": {
+      "schema": { "$ref": "#/entities/PracticeExam" },
+      "description": "Abgeschlossene Probeklassenarbeiten pro Kind."
+    },
+    "/families/{familyId}/children/{childId}/coachSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CoachSession" },
+      "description": "Gespeicherte Dialoge mit dem KI-Lerncoach pro Kind."
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Mein LernCampus",
+  "description": "Persönliche KI-Lernplattform für zwei Kinder mit OCR-Texterkennung, individuellen Übungen, Probeklassenarbeiten, Lernkarten, KI-Lerncoach und Elternbereich.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,390 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isFamilyOwner(familyId) {
+      return isVerified() && familyId == request.auth.uid;
+    }
+
+    function familyExists(familyId) {
+      return exists(/databases/$(database)/documents/families/$(familyId));
+    }
+
+    function childExists(familyId, childId) {
+      return exists(/databases/$(database)/documents/families/$(familyId)/children/$(childId));
+    }
+
+    function isValidGradingScale(scale) {
+      return scale is map
+        && scale.keys().hasAll(['grade1', 'grade2', 'grade3', 'grade4', 'grade5'])
+        && scale.keys().hasOnly(['grade1', 'grade2', 'grade3', 'grade4', 'grade5'])
+        && scale.grade1 is int && scale.grade1 >= 1 && scale.grade1 <= 100
+        && scale.grade2 is int && scale.grade2 >= 1 && scale.grade2 <= 100
+        && scale.grade3 is int && scale.grade3 >= 1 && scale.grade3 <= 100
+        && scale.grade4 is int && scale.grade4 >= 1 && scale.grade4 <= 100
+        && scale.grade5 is int && scale.grade5 >= 1 && scale.grade5 <= 100;
+    }
+
+    // Validation Blueprints
+    function isValidFamily(data, familyId) {
+      return data.keys().hasAll(['ownerId', 'ownerEmail', 'gradingScale', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'ownerEmail', 'parentPinHash', 'gradingScale', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.ownerId == familyId
+        && data.ownerEmail is string && data.ownerEmail.size() <= 254
+        && (!('parentPinHash' in data) || (data.parentPinHash is string && data.parentPinHash.size() <= 128))
+        && isValidGradingScale(data.gradingScale)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChild(data) {
+      return data.keys().hasAll(['ownerId', 'slot', 'firstName', 'gradeLevel', 'avatarKey', 'accentColor', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'slot', 'firstName', 'gradeLevel', 'schoolType', 'avatarKey', 'accentColor', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.slot is int && (data.slot == 1 || data.slot == 2)
+        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 60
+        && data.gradeLevel is int && data.gradeLevel >= 1 && data.gradeLevel <= 13
+        && (!('schoolType' in data) || (data.schoolType is string && data.schoolType.size() <= 60))
+        && data.avatarKey is string && (data.avatarKey == 'fox' || data.avatarKey == 'owl')
+        && data.accentColor is string && data.accentColor.size() >= 1 && data.accentColor.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubject(data, childId) {
+      return data.keys().hasAll(['ownerId', 'childId', 'name', 'icon', 'color', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'childId', 'name', 'icon', 'color', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.childId == childId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 40
+        && data.color is string && data.color.size() >= 1 && data.color.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTopic(data, childId) {
+      return data.keys().hasAll(['ownerId', 'childId', 'subjectId', 'title', 'masteryPercent', 'needsReview', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'childId', 'subjectId', 'title', 'description', 'masteryPercent', 'needsReview', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.childId == childId
+        && isValidId(data.subjectId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && (data.masteryPercent is int || data.masteryPercent is float)
+        && data.masteryPercent >= 0 && data.masteryPercent <= 100
+        && data.needsReview is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaterial(data, childId) {
+      return data.keys().hasAll(['ownerId', 'childId', 'subjectId', 'topicId', 'title', 'sourceType', 'extractedText', 'unreadableSections', 'verifiedByUser', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'childId', 'subjectId', 'topicId', 'title', 'sourceType', 'extractedText', 'unreadableSections', 'verifiedByUser', 'fileName', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.childId == childId
+        && isValidId(data.subjectId)
+        && isValidId(data.topicId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.sourceType is string
+        && data.sourceType in ['photo_notebook', 'photo_worksheet', 'pdf', 'text_note', 'copied_content']
+        && data.extractedText is string && data.extractedText.size() >= 1 && data.extractedText.size() <= 60000
+        && data.unreadableSections is list && data.unreadableSections.size() <= 30
+        && (data.unreadableSections.size() == 0 || (data.unreadableSections[0] is string && data.unreadableSections[0].size() <= 300))
+        && data.verifiedByUser is bool
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFlashcard(data, childId) {
+      return data.keys().hasAll(['ownerId', 'childId', 'subjectId', 'topicId', 'front', 'back', 'masteryLevel', 'reviewCount', 'correctCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'childId', 'subjectId', 'topicId', 'front', 'back', 'hint', 'sourceQuote', 'masteryLevel', 'reviewCount', 'correctCount', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.childId == childId
+        && isValidId(data.subjectId)
+        && isValidId(data.topicId)
+        && data.front is string && data.front.size() >= 1 && data.front.size() <= 1000
+        && data.back is string && data.back.size() >= 1 && data.back.size() <= 2000
+        && (!('hint' in data) || (data.hint is string && data.hint.size() <= 500))
+        && (!('sourceQuote' in data) || (data.sourceQuote is string && data.sourceQuote.size() <= 500))
+        && data.masteryLevel is string && data.masteryLevel in ['neu', 'unsicher', 'fast_sicher', 'sicher']
+        && data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 100000
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttempt(data, childId) {
+      return data.keys().hasAll(['ownerId', 'childId', 'subjectId', 'topicId', 'mode', 'difficulty', 'totalQuestions', 'correctCount', 'scorePercent', 'weakPoints', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'childId', 'subjectId', 'topicId', 'mode', 'difficulty', 'totalQuestions', 'correctCount', 'scorePercent', 'weakPoints', 'summary', 'createdAt'])
+        && data.ownerId == request.auth.uid
+        && data.childId == childId
+        && isValidId(data.subjectId)
+        && isValidId(data.topicId)
+        && data.mode is string && data.mode in ['quiz', 'exercise']
+        && data.difficulty is string && data.difficulty in ['leicht', 'mittel', 'schwer', 'wiederholung', 'steigend', 'gemischt']
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 50
+        && (data.scorePercent is int || data.scorePercent is float) && data.scorePercent >= 0 && data.scorePercent <= 100
+        && data.weakPoints is list && data.weakPoints.size() <= 20
+        && (data.weakPoints.size() == 0 || (data.weakPoints[0] is string && data.weakPoints[0].size() <= 200))
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExam(data, childId) {
+      return data.keys().hasAll(['ownerId', 'childId', 'subjectId', 'topicId', 'title', 'difficulty', 'durationMinutes', 'timeSpentSeconds', 'earnedPoints', 'maxPoints', 'percentage', 'grade', 'gradeLabel', 'errorAnalysis', 'recommendations', 'weakTopics', 'taskResults', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'childId', 'subjectId', 'topicId', 'title', 'difficulty', 'durationMinutes', 'timeSpentSeconds', 'earnedPoints', 'maxPoints', 'percentage', 'grade', 'gradeLabel', 'errorAnalysis', 'recommendations', 'weakTopics', 'taskResults', 'status', 'createdAt'])
+        && data.ownerId == request.auth.uid
+        && data.childId == childId
+        && isValidId(data.subjectId)
+        && isValidId(data.topicId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.difficulty is string && data.difficulty in ['leicht', 'mittel', 'schwer']
+        && data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 180
+        && data.timeSpentSeconds is int && data.timeSpentSeconds >= 0 && data.timeSpentSeconds <= 86400
+        && (data.earnedPoints is int || data.earnedPoints is float) && data.earnedPoints >= 0
+        && (data.maxPoints is int || data.maxPoints is float) && data.maxPoints >= 1
+        && (data.percentage is int || data.percentage is float) && data.percentage >= 0 && data.percentage <= 100
+        && data.grade is int && data.grade >= 1 && data.grade <= 6
+        && data.gradeLabel is string && data.gradeLabel.size() >= 1 && data.gradeLabel.size() <= 40
+        && data.errorAnalysis is string && data.errorAnalysis.size() <= 4000
+        && data.recommendations is list && data.recommendations.size() <= 10
+        && (data.recommendations.size() == 0 || (data.recommendations[0] is string && data.recommendations[0].size() <= 300))
+        && data.weakTopics is list && data.weakTopics.size() <= 10
+        && (data.weakTopics.size() == 0 || (data.weakTopics[0] is string && data.weakTopics[0].size() <= 200))
+        && data.taskResults is list && data.taskResults.size() <= 30
+        && (data.taskResults.size() == 0 || data.taskResults[0] is map)
+        && data.status == 'completed'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCoachSession(data, childId) {
+      return data.keys().hasAll(['ownerId', 'childId', 'subjectId', 'topicId', 'title', 'messages', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'childId', 'subjectId', 'topicId', 'title', 'messages', 'createdAt', 'updatedAt'])
+        && data.ownerId == request.auth.uid
+        && data.childId == childId
+        && isValidId(data.subjectId)
+        && isValidId(data.topicId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.messages is list && data.messages.size() <= 50
+        && (data.messages.size() == 0 || data.messages[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Families root collection (PII isolated strictly to ownerId)
+    match /families/{familyId} {
+      allow get: if isFamilyOwner(familyId) && isValidId(familyId);
+      allow list: if false;
+      allow create: if isFamilyOwner(familyId)
+        && isValidId(familyId)
+        && isValidFamily(incoming(), familyId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isFamilyOwner(familyId)
+        && isValidId(familyId)
+        && isValidFamily(incoming(), familyId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['gradingScale', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['parentPinHash', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['gradingScale', 'parentPinHash', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      // 2. Strictly separated child profiles
+      match /children/{childId} {
+        allow get: if isFamilyOwner(familyId) && isValidId(childId);
+        allow list: if isFamilyOwner(familyId) && existing().ownerId == request.auth.uid;
+        allow create: if isFamilyOwner(familyId)
+          && isValidId(childId)
+          && isValidChild(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && familyExists(familyId);
+        allow update: if isFamilyOwner(familyId)
+          && isValidId(childId)
+          && isValidChild(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().slot == existing().slot
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['firstName', 'gradeLevel', 'schoolType', 'avatarKey', 'accentColor', 'updatedAt']);
+        allow delete: if false;
+
+        // 3. Subjects per child
+        match /subjects/{subjectId} {
+          allow get: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(subjectId);
+          allow list: if isFamilyOwner(familyId) && existing().ownerId == request.auth.uid;
+          allow create: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(subjectId)
+            && isValidSubject(incoming(), childId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && childExists(familyId, childId);
+          allow update: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(subjectId)
+            && isValidSubject(incoming(), childId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().childId == existing().childId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'icon', 'color', 'updatedAt']);
+          allow delete: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(subjectId);
+        }
+
+        // 4. Topics per child
+        match /topics/{topicId} {
+          allow get: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(topicId);
+          allow list: if isFamilyOwner(familyId) && existing().ownerId == request.auth.uid;
+          allow create: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(topicId)
+            && isValidTopic(incoming(), childId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && childExists(familyId, childId);
+          allow update: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(topicId)
+            && isValidTopic(incoming(), childId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().childId == existing().childId
+            && incoming().subjectId == existing().subjectId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['masteryPercent', 'needsReview', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'updatedAt'])
+            );
+          allow delete: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(topicId);
+        }
+
+        // 5. Materials per child
+        match /materials/{materialId} {
+          allow get: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(materialId);
+          allow list: if isFamilyOwner(familyId) && existing().ownerId == request.auth.uid;
+          allow create: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(materialId)
+            && isValidMaterial(incoming(), childId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && childExists(familyId, childId);
+          allow update: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(materialId)
+            && isValidMaterial(incoming(), childId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().childId == existing().childId
+            && incoming().subjectId == existing().subjectId
+            && incoming().topicId == existing().topicId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'extractedText', 'unreadableSections', 'verifiedByUser', 'updatedAt']);
+          allow delete: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(materialId);
+        }
+
+        // 6. Flashcards per child
+        match /flashcards/{cardId} {
+          allow get: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(cardId);
+          allow list: if isFamilyOwner(familyId) && existing().ownerId == request.auth.uid;
+          allow create: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(cardId)
+            && isValidFlashcard(incoming(), childId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && childExists(familyId, childId);
+          allow update: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(cardId)
+            && isValidFlashcard(incoming(), childId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().childId == existing().childId
+            && incoming().subjectId == existing().subjectId
+            && incoming().topicId == existing().topicId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['masteryLevel', 'reviewCount', 'correctCount', 'updatedAt']);
+          allow delete: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(cardId);
+        }
+
+        // 7. Learning Attempts (immutable history)
+        match /attempts/{attemptId} {
+          allow get: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(attemptId);
+          allow list: if isFamilyOwner(familyId) && existing().ownerId == request.auth.uid;
+          allow create: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(attemptId)
+            && isValidAttempt(incoming(), childId)
+            && incoming().createdAt == request.time
+            && childExists(familyId, childId);
+          allow update: if false;
+          allow delete: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(attemptId);
+        }
+
+        // 8. Practice Exams (terminal completed records – immutable)
+        match /exams/{examId} {
+          allow get: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(examId);
+          allow list: if isFamilyOwner(familyId) && existing().ownerId == request.auth.uid;
+          allow create: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(examId)
+            && isValidExam(incoming(), childId)
+            && incoming().createdAt == request.time
+            && childExists(familyId, childId);
+          allow update: if false;
+          allow delete: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(examId);
+        }
+
+        // 9. AI Coach Sessions
+        match /coachSessions/{sessionId} {
+          allow get: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(sessionId);
+          allow list: if isFamilyOwner(familyId) && existing().ownerId == request.auth.uid;
+          allow create: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(sessionId)
+            && isValidCoachSession(incoming(), childId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && childExists(familyId, childId);
+          allow update: if isFamilyOwner(familyId)
+            && isValidId(childId) && isValidId(sessionId)
+            && isValidCoachSession(incoming(), childId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().childId == existing().childId
+            && incoming().subjectId == existing().subjectId
+            && incoming().topicId == existing().topicId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messages', 'updatedAt']);
+          allow delete: if isFamilyOwner(familyId) && isValidId(childId) && isValidId(sessionId);
+        }
+      }
+    }
+  }
+}
